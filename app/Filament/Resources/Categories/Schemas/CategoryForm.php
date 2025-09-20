@@ -15,17 +15,22 @@ class CategoryForm
             ->components([
                 Section::make('Detalles de la categoria')
                     ->columns(2)
-                    ->schema([
-                        TextInput::make('name')
-                            ->required()
-                            ->label('Nombre')
-                            ->placeholder('Nombre de la categoria'),
-
-                        TextInput::make('summary')
-                            ->required()
-                            ->label('Resumen')
-                            ->placeholder('Resumen de la categoria'),
-                    ])
+                    ->schema(static::create())
             ]);
+    }
+
+    public static function create()
+    {
+        return [
+            TextInput::make('name')
+                ->required()
+                ->label('Nombre')
+                ->placeholder('Nombre de la categoria'),
+
+            TextInput::make('summary')
+                ->required()
+                ->label('Resumen')
+                ->placeholder('Resumen de la categoria'),
+        ];
     }
 }
