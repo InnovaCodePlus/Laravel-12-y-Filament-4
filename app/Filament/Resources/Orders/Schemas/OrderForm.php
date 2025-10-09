@@ -8,9 +8,9 @@ use App\Models\Warehouse;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\Textarea;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 
 class OrderForm
@@ -67,7 +67,7 @@ class OrderForm
                                     ->searchable()
                                     ->preload()
                                     ->placeholder('Seleccione un producto')
-                                    ->options(function(Get $get): array {
+                                    ->options(function (Get $get): array {
                                         $warehouseId = $get('../../warehouse_id');
                                         $products = Product::query()
                                             ->whereHas('inventories', fn($q) => $q->where('warehouse_id', $warehouseId))
@@ -83,25 +83,67 @@ class OrderForm
                                     ->numeric()
                                     ->minValue(1)
                                     ->placeholder('Ingrese la cantidad')
-                                    ->helperText(function (Get $get){
+                                    ->reactive()
+                                    ->rule(function (Get $get) {
+
                                         $productId = $get('product_id');
                                         $warehouseId = $get('../../warehouse_id');
 
                                         $stock = Inventory::where('product_id', $productId)
                                             ->where('warehouse_id', $warehouseId)
                                             ->value('quantity') ?? 0;
-                                        
+
+                                        return "max:$stock";
+                                    })
+                                    ->validationMessages([
+                                        'max' => "No hay stock suficiente"
+                                    ])
+                                    ->helperText(function (Get $get) {
+                                        $productId = $get('product_id');
+                                        $warehouseId = $get('../../warehouse_id');
+
+                                        $stock = Inventory::where('product_id', $productId)
+                                            ->where('warehouse_id', $warehouseId)
+                                            ->value('quantity') ?? 0;
+
                                         return "Stock disponible: {$stock}";
+                                    })
+                                    ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                        $productId = $get('product_id');
+                                        $quantity = $get('quantity');
+
+                                        $product = Product::find($productId);
+
+                                        $subTotal = $quantity * $product->price ?? 0;
+
+                                        $set('sub_total', $subTotal);
+
+                                        return $subTotal;
                                     }),
 
                                 TextInput::make('sub_total')
                                     ->label('Subtotal')
                                     ->required()
-                                    ->disabled()
+                                    ->readOnly()
                                     ->numeric()
                                     ->minValue(0)
-                                    ->placeholder('Ingrese el subtotal'),
+                                    ->placeholder('Ingrese el subtotal')
                             ])
+
+                            ->afterStateUpdated(function (Get $get, Set $set, $state) {
+                                $total = 0;
+                                foreach ($state as $item) {
+                                    $productId = $item['product_id'];
+                                    $quantity = $item['quantity'] ?? 0;
+
+                                    $product = Product::find($productId);
+
+                                    $total += (float) $quantity * (float)($product->price ?? 0);
+                                }
+
+                                $set('total', $total);
+                            })
+
                     ]),
                 Section::make('Resumen de la orden')
                     ->hidden(
@@ -114,7 +156,7 @@ class OrderForm
                         TextInput::make('total')
                             ->label('Total')
                             ->required()
-                            ->disabled()
+                            ->readOnly()
                             ->numeric()
                             ->minValue(0)
                             ->placeholder('Total de la orden de salida'),
